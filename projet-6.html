@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cancer de la peau : un ViT codé à la main et Grad-CAM</title>
+<meta name="description" content="Classer des lésions cutanées bénignes ou malignes (ISIC) avec un Vision Transformer écrit from scratch, puis interroger le modèle avec Grad-CAM.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead__top">
+    <div>
+      <h1 class="masthead__title"><a href="index.html">DAILY NEWS</a></h1>
+      <p class="masthead__sub">cahier de bord - intelligence artificielle &amp; data science</p>
+    </div>
+    <span class="masthead__issue">Dossier <span num-projet></span>/<span nb-projets></span></span>
+  </div>
+  <nav class="nav" aria-label="Navigation principale">
+    <a href="index.html">Accueil</a>
+    <a href="a-propos.html">À propos</a>
+    <a href="parcours.html">Parcours</a>
+    <a href="projets.html" aria-current="page">Projets</a>
+    <a href="mailto:thibautjuillard21@gmail.com">Contact</a>
+  </nav>
+</header>
+
+<main>
+
+  <section class="wrap project-hero torn-bottom">
+    <p class="dossier-num" aria-hidden="true" num-projet></p>
+    <p class="kicker">Computer Vision · Imagerie Médicale · Vision Transformer · Explicabilité</p>
+    <h1 class="misprint" data-text="Ouvrir la boîte noire">Ouvrir la boîte noire</h1>
+    <p class="subtitle">Un Vision Transformer écrit ligne par ligne pour distinguer les lésions cutanées bénignes des lésions malignes sur des images dermoscopiques ISIC, puis interrogé avec Grad-CAM pour voir où le modèle regarde vraiment.</p>
+
+    <div class="meta-row">
+      <div class="meta-box"><b>1 semaine</b>Durée</div>
+      <div class="meta-box"><b>Projet perso</b>Type</div>
+      <div class="meta-box"><b>2026</b>Réalisé en</div>
+    </div>
+
+    <ul class="taglist" aria-label="Technologies utilisées">
+      <li class="stamp stamp--pink">PyTorch</li>
+      <li class="stamp stamp--blue">ViT</li>
+      <li class="stamp">Grad-CAM</li>
+      <li class="stamp">ISIC</li>
+      <li class="stamp stamp--yellow">Data augmentation</li>
+    </ul>
+  </section>
+
+  <section class="wrap section">
+    <p class="section__label">Le contexte</p>
+    <h2>Le problème à résoudre</h2>
+    <div class="prose">
+      <p class="dropcap">Le jeu de données <em>Skin Cancer ISIC</em> rassemble environ 3&nbsp;300 images dermoscopiques de lésions cutanées, rangées en deux classes : bénigne ou maligne. Distinguer un grain de beauté inoffensif d'un mélanome est un classique de l'IA médicale, et l'enjeu est clair : un faux négatif, c'est un cancer qui passe sous le radar.</p>
+      <p>Ce projet a deux objectifs. Le premier est technique : écrire moi-même un Vision Transformer complet, sans passer par <code>timm</code> ni par Hugging Face, pour comprendre ce que devient l'architecture Transformer quand on la branche sur des images. Le second est de rendre le modèle un peu moins opaque, en visualisant avec Grad-CAM les zones de l'image qui pèsent dans sa décision.</p>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <p class="section__label">L'approche</p>
+    <h2>Comment j'ai construit la solution</h2>
+    <div class="prose">
+      <p><strong>Les données.</strong> Un <code>Dataset</code> PyTorch parcourt les dossiers de classes, lit chaque image et renvoie l'image, son label et une troisième sortie, une carte <em>DoG</em> (Difference of Gaussians). Cette carte est la différence entre deux flous gaussiens de l'image en niveaux de gris (σ = 6 et σ = 0,06) : elle fait ressortir les contours et les textures de la lésion, comme on le voit ci-dessous. Elle est calculée et visualisée, mais le classifieur final n'utilise que l'image RGB : c'est une piste exploratoire que je n'ai pas branchée au modèle.</p>
+      <p>Le split est un tirage aléatoire 80&nbsp;% entraînement / 20&nbsp;% test (graine fixée à 16), avec des batchs de 16 images.</p>
+      <p><strong>Une augmentation de données volontairement agressive.</strong> Avec si peu d'images, le risque de sur-apprentissage est énorme. Chaque image passe donc dans une longue chaîne de transformations aléatoires : redimensionnement à 224×224, recadrage aléatoire (échelle 0,8 à 1), flips horizontal et vertical, rotations jusqu'à 15°, transformation affine (translation, échelle, cisaillement), perspective, flou gaussien, puis normalisation ImageNet. Les marges noires visibles sur les exemples viennent de ces rotations et déformations.</p>
+    </div>
+
+    <div class="visual-frame">
+      <img src="ressources/projet6/p6_dog_samples.png" alt="Trois images dermoscopiques augmentées avec, à droite, leur carte Difference of Gaussians et leur label (0 bénin, 1 malin)">
+    </div>
+    <p class="margin-note">À gauche, l'image après augmentation ; à droite, la carte DoG avec le label (0 = bénin, 1 = malin). Le contour de la lésion y ressort nettement.</p>
+
+    <div class="prose">
+      <p><strong>Le Vision Transformer, écrit from scratch.</strong> Tout est codé à la main, en suivant l'architecture ViT-Base : l'image de 224×224 est découpée en 196 patchs de 16×16 pixels, chacun projeté dans un espace de dimension 768 par une convolution à pas de 16. Un token <code>[CLS]</code> appris est ajouté en tête de séquence, ainsi que des embeddings de position appris. Le tout traverse 12 blocs Transformer (12 têtes d'attention, MLP de 768 → 3072 → 768 avec GELU, LayerNorm en pre-norm et connexions résiduelles), et la classification se fait sur la sortie du token <code>[CLS]</code> par une couche linéaire à deux classes.</p>
+      <p>J'ai écrit deux versions de l'attention : une version pédagogique avec une classe par tête, et une version « rapide » où les projections Q, K et V de toutes les têtes sont fusionnées en une seule multiplication. C'est la seconde qui est utilisée pour l'entraînement.</p>
+
+      <pre class="code-block"><code>class FasterMultiHeadAttention(nn.Module):
+    def forward(self, x, output_attentions=False):
+        qkv = self.qkv_projection(x)                 # (B, 197, 3*768)
+        query, key, value = torch.chunk(qkv, 3, dim=-1)
+        # -> (B, 12 têtes, 197, 64)
+        query = query.view(B, T, 12, 64).transpose(1, 2)
+        key   = key.view(B, T, 12, 64).transpose(1, 2)
+        value = value.view(B, T, 12, 64).transpose(1, 2)
+
+        scores = query @ key.transpose(-1, -2) / math.sqrt(64)
+        probs  = self.attn_dropout(F.softmax(scores, dim=-1))
+        out    = (probs @ value).transpose(1, 2).reshape(B, T, 768)
+        return self.output_dropout(self.output_projection(out))</code></pre>
+
+      <p><strong>Entraînement.</strong> Perte d'entropie croisée, optimiseur AdamW (learning rate 1e-4, weight decay 0,05), 20 epochs, sans modèle pré-entraîné : le ViT part de zéro. Chaque epoch dure environ 1 min 50 (entraînement et évaluation) sur GPU, soit une quarantaine de minutes au total.</p>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <p class="section__label">Résultats</p>
+    <h2>Ce que le modèle donne en pratique</h2>
+
+    <div class="stat-grid">
+      <div class="stat"><b>85,45%</b><span>Meilleure accuracy de test (epoch 8)</span></div>
+      <div class="stat"><b>83,18%</b><span>Accuracy de test à l'epoch 20</span></div>
+      <div class="stat"><b>~40 min</b><span>Temps d'entraînement total (20 epochs)</span></div>
+    </div>
+
+    <div class="metric-explorer" data-metric-explorer>
+      <div class="metric-explorer__head">
+        <p class="metric-explorer__title">Suivi de l'entraînement · 20 epochs</p>
+        <div class="metric-explorer__tabs" role="tablist" aria-label="Choisir la métrique affichée">
+          <button type="button" class="metric-tab is-active" data-metric="loss" role="tab" aria-selected="true">Loss</button>
+          <button type="button" class="metric-tab" data-metric="acc" role="tab" aria-selected="false">Accuracy</button>
+        </div>
+      </div>
+      <div class="metric-explorer__chart">
+        <canvas id="metricChart" role="img" aria-label="Graphique interactif de la loss et de l'accuracy sur 20 epochs"></canvas>
+      </div>
+      <p class="metric-explorer__caption" data-metric-caption>Loss d'entraînement et de test à chaque epoch.</p>
+    </div>
+
+    <div class="prose">
+      <p>Le ViT apprend vite : dès la première epoch, il atteint 81,4&nbsp;% d'accuracy de test, et la loss d'entraînement passe de 0,80 à 0,37-0,40 en une quinzaine d'epochs. L'accuracy d'entraînement monte régulièrement de 67&nbsp;% à environ 82&nbsp;%.</p>
+      <p>L'accuracy de test, elle, oscille dans une bande de 77&nbsp;% à 85&nbsp;% sans vraie tendance : 85,45&nbsp;% à l'epoch 8, 76,52&nbsp;% à l'epoch 19, 83,18&nbsp;% à la fin. Ce comportement en dents de scie a deux explications. La première est la petite taille du jeu de test (environ 660 images, donc quelques dizaines d'images font bouger l'accuracy de plusieurs points). La seconde est un détail que je n'avais pas anticipé : le jeu de test utilise <strong>la même chaîne d'augmentations aléatoires</strong> que l'entraînement. Chaque évaluation voit donc des versions différentes des images, ce qui ajoute du bruit à la mesure. Pour une évaluation propre, il faudrait un pipeline de test déterministe (resize + normalisation uniquement).</p>
+      <p>Il est notable que l'accuracy de test reste souvent supérieure à celle d'entraînement : c'est cohérent avec des images d'entraînement fortement déformées, plus difficiles que celles du test.</p>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <p class="section__label">Explicabilité</p>
+    <h2>Où le modèle regarde-t-il ?</h2>
+    <div class="prose">
+      <p>Grad-CAM calcule, pour une classe donnée, quelles régions de l'image ont le plus contribué à la décision. Les implémentations classiques sont conçues pour les CNN, avec des cartes de caractéristiques 2D ; il a fallu l'adapter à un Transformer. J'ai accroché des hooks sur la dernière <code>LayerNorm</code> du réseau : on récupère les activations et les gradients de forme (197, 768), on moyenne les gradients sur la dimension des tokens pour obtenir un poids par feature, on pondère les activations, on retire le token <code>[CLS]</code> et on remet les 196 patchs restants en grille 14×14, qu'on agrandit ensuite à 224×224 pour la superposer à l'image.</p>
+
+      <pre class="code-block"><code># Grad-CAM adapté à un ViT : (1, 197, 768) -> grille 14 x 14
+weights = torch.mean(self.gradients, dim=1)             # poids par feature
+cam = torch.matmul(self.activations, weights.unsqueeze(-1)).squeeze()
+cam = cam[1:].reshape(14, 14)                           # on retire [CLS]
+cam = F.relu(cam)
+cam = (cam - cam.min()) / cam.max()                     # normalisation 0-1</code></pre>
+    </div>
+
+    <div class="visual-frame">
+      <img src="ressources/projet6/p6_gradcam.png" alt="Deux lésions cutanées avec leur carte Grad-CAM superposée en couleurs">
+    </div>
+
+    <div class="prose">
+      <p>Le résultat est instructif, et pas flatteur : sur ces exemples, la carte de chaleur se concentre surtout sur les <strong>bords de l'image</strong> et les zones noires introduites par les rotations, plutôt que sur la lésion elle-même. Deux lectures possibles : soit le modèle exploite des artefacts de bordure corrélés au label (les images augmentées ou recadrées différemment selon les classes), soit Grad-CAM appliqué à la dernière LayerNorm d'un ViT est simplement une approximation peu fiable. Dans les deux cas, ce n'est pas la preuve que le modèle « voit » la lésion, et c'est exactement le type de constat qu'une accuracy de 83&nbsp;% seule ne révèle pas.</p>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <p class="section__label">Ce que j'ai retenu</p>
+    <h2>Le vrai apprentissage</h2>
+    <div class="prose">
+      <p>Écrire un ViT à la main est le meilleur moyen de comprendre qu'il n'a rien de magique : ce sont des patchs transformés en tokens, puis le même Transformer que pour le texte. Mais sans pré-entraînement et avec environ 3&nbsp;300 images, il n'a ni biais inductif (contrairement à un CNN) ni beaucoup de données, et ses performances restent modestes et instables. Dans ce cadre, partir d'un ViT pré-entraîné serait nettement plus efficace.</p>
+      <p>Ce projet m'a surtout appris à me méfier des métriques seules. Une accuracy correcte, une courbe de test bruitée à cause d'augmentations laissées actives, et une carte Grad-CAM qui regarde les bords : trois signaux qui, mis ensemble, racontent une histoire plus nuancée que « 83&nbsp;% de réussite ». Pour la suite, j'utiliserais un test déterministe, un split stratifié, des métriques adaptées au médical (sensibilité, spécificité, AUC) et un modèle pré-entraîné.</p>
+    </div>
+  </section>
+
+  <section class="wrap section--tight">
+    <div class="code-links">
+      <a class="btn" href="https://www.kaggle.com/code/thibautjuill/cv-skin-cancer-vit-grad-cam" target="_blank" rel="noopener">Voir le code sur Kaggle</a>
+    </div>
+  </section>
+
+  <nav class="wrap project-pager" aria-label="Navigation entre projets">
+    <a href="projet-5.html">← Projet 5</a>
+    <a href="projet-7.html">Projet 7 →</a>
+  </nav>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <h3>On en parle ?</h3>
+      <p><a href="mailto:thibautjuillard21@gmail.com">thibautjuillard21@gmail.com</a></p>
+    </div>
+    <div>
+      <h3>Ailleurs</h3>
+      <p>
+        <a href="https://www.linkedin.com/in/thibaut-juillard-b50321193/" target="_blank" rel="noopener">LinkedIn</a> ·
+        <a href="https://github.com/Thibaut3" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://www.kaggle.com/thibautjuill" target="_blank" rel="noopener">Kaggle</a>
+      </p>
+    </div>
+    <div class="site-stamp" role="img" aria-label="Édition 2026, imprimé numériquement"><span data-year>Édition</span></div>
+  </div>
+  <small>Merci de prendre le temps de parcourir mon Portfolio, j'essaie de le maintenir à jour !</small>
+</footer>
+
+<style>
+  .code-block {
+    background: #f4f1ea;
+    border: 1px solid #ddd6c5;
+    border-radius: 4px;
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    margin: 1.25rem 0;
+  }
+  .code-block code { white-space: pre; }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  var epochs = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20];
+  var metrics = {
+    loss: {
+      caption: "Loss d'entraînement et de test à chaque epoch. Survolez la courbe pour voir la valeur exacte.",
+      datasets: [
+        { label: "Train Loss", data: [0.7951,0.5536,0.4741,0.4865,0.4386,0.4400,0.3979,0.4059,0.3898,0.3838,0.3894,0.3898,0.3691,0.3759,0.3784,0.3630,0.3714,0.3701,0.3708,0.4035], color: "#d6336c" },
+        { label: "Test Loss", data: [0.4185,0.4125,0.4622,0.4159,0.3867,0.3675,0.3622,0.3358,0.4050,0.3510,0.4023,0.3726,0.4480,0.3639,0.3343,0.3753,0.3626,0.4466,0.4521,0.3339], color: "#1971c2" }
+      ],
+      yTitle: "Loss"
+    },
+    acc: {
+      caption: "Accuracy (%) d'entraînement et de test. Le test utilise les mêmes augmentations aléatoires que l'entraînement, ce qui explique en partie les oscillations.",
+      datasets: [
+        { label: "Train Acc (%)", data: [67.35,73.61,76.87,76.72,79.18,79.29,80.70,79.86,81.80,80.96,80.66,81.23,81.49,80.62,81.11,82.97,82.10,82.90,82.21,81.42], color: "#d6336c" },
+        { label: "Test Acc (%)", data: [81.36,79.24,82.58,78.94,83.79,81.36,83.48,85.45,79.85,82.88,77.58,82.73,82.27,78.33,82.27,83.64,83.18,77.42,76.52,83.18], color: "#1971c2" }
+      ],
+      yTitle: "Accuracy (%)",
+      yMin: 60, yMax: 90
+    }
+  };
+
+  function init() {
+    var canvas = document.getElementById("metricChart");
+    if (!canvas || typeof Chart === "undefined") return;
+    var ctx = canvas.getContext("2d");
+    var current = "loss";
+
+    function buildChart(key) {
+      var m = metrics[key];
+      var datasets = m.datasets.map(function(ds) {
+        return { label: ds.label, data: ds.data, borderColor: ds.color, backgroundColor: ds.color,
+                 borderWidth: 1.75, pointRadius: 3, pointHoverRadius: 5, tension: 0.15 };
+      });
+      return new Chart(ctx, {
+        type: "line",
+        data: { labels: epochs, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: true, position: "top", labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: { callbacks: { title: function(items) { return "epoch " + items[0].label; } } }
+          },
+          scales: {
+            x: { title: { display: true, text: "Epoch", font: { size: 11 } }, ticks: { font: { size: 10 } }, grid: { display: false } },
+            y: { title: { display: true, text: m.yTitle, font: { size: 11 } }, min: m.yMin, max: m.yMax,
+                 ticks: { font: { size: 10 } }, grid: { color: "rgba(20,20,20,.08)" } }
+          }
+        }
+      });
+    }
+
+    var chart = buildChart(current);
+    var captionEl = document.querySelector("[data-metric-caption]");
+    var tabs = document.querySelectorAll(".metric-tab");
+
+    tabs.forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var key = btn.getAttribute("data-metric");
+        if (key === current) return;
+        current = key;
+        tabs.forEach(function(b) {
+          b.classList.toggle("is-active", b === btn);
+          b.setAttribute("aria-selected", b === btn ? "true" : "false");
+        });
+        chart.destroy();
+        chart = buildChart(current);
+        if (captionEl) captionEl.textContent = metrics[current].caption;
+      });
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+
+<script src="js/main.js"></script>
+</body>
+</html>
