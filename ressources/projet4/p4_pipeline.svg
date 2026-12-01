@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" font-family="'Courier New', monospace" font-size="12">
+  <rect width="900" height="260" fill="#EDE6D6"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1B1B18"/></marker>
+  </defs>
+  <g stroke="#1B1B18" stroke-width="2.5">
+    <rect x="15" y="40" width="260" height="170" fill="#fff"/>
+    <rect x="320" y="40" width="260" height="170" fill="#fff"/>
+    <rect x="625" y="40" width="260" height="170" fill="#FFC72C"/>
+  </g>
+  <g stroke="#1B1B18" stroke-width="2.5" marker-end="url(#a)">
+    <line x1="275" y1="125" x2="318" y2="125"/>
+    <line x1="580" y1="125" x2="623" y2="125"/>
+  </g>
+  <g fill="#1B1B18" text-anchor="middle">
+    <text x="145" y="28" font-weight="700" fill="#FF3366">1 · PRÉ-ENTRAÎNEMENT</text>
+    <text x="145" y="75" font-weight="700">Wikipédia FR</text>
+    <text x="145" y="95">2 tranches × 30 000 articles</text>
+    <text x="145" y="120">Objectif : prédire le token suivant</text>
+    <text x="145" y="145">Loss : cross-entropy</text>
+    <text x="145" y="170">lr 3e-4 · 5 000 steps</text>
+    <text x="145" y="195" font-size="10">≈ 4 h 08 sur GPU T4</text>
+    <text x="450" y="28" font-weight="700" fill="#2447FF">2 · SFT</text>
+    <text x="450" y="75" font-weight="700">French-Alpaca 110 K</text>
+    <text x="450" y="95">instruction → réponse</text>
+    <text x="450" y="120">Loss masquée sur le prompt</text>
+    <text x="450" y="145">lr 1e-4 · 3 epochs · 5 163 steps</text>
+    <text x="450" y="195" font-size="10">≈ 4 h 08 sur GPU T4</text>
+    <text x="755" y="28" font-weight="700">3 · GRPO</text>
+    <text x="755" y="75" font-weight="700">Apprentissage par renforcement</text>
+    <text x="755" y="95">8 réponses / prompt · 500 steps</text>
+    <text x="755" y="120">Récompenses : heuristiques</text>
+    <text x="755" y="145">Pénalité KL vs modèle SFT</text>
+    <text x="755" y="170">lr 5e-6</text>
+    <text x="755" y="195" font-size="10">≈ 4 h 23 sur GPU T4</text>
+    <text x="450" y="245" font-size="11">Même architecture (105 M de paramètres) et même tokenizer sur les trois étapes</text>
+  </g>
+</svg>

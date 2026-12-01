@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" font-family="'Courier New', monospace" font-size="12">
+  <rect width="800" height="400" fill="#EDE6D6"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1B1B18"/></marker>
+  </defs>
+  <g fill="none" stroke="#1B1B18" stroke-width="2.5">
+    <rect x="20" y="175" width="150" height="50" fill="#fff"/>
+    <rect x="195" y="175" width="140" height="50" fill="#fff"/>
+    <rect x="355" y="20" width="270" height="360" stroke-dasharray="8 6"/>
+    <rect x="380" y="45" width="220" height="38" fill="#fff"/>
+    <rect x="380" y="100" width="220" height="38" fill="#fff" stroke="#FF3366"/>
+    <rect x="380" y="155" width="220" height="30" fill="#EDE6D6"/>
+    <rect x="380" y="210" width="220" height="38" fill="#fff"/>
+    <rect x="380" y="265" width="220" height="38" fill="#fff" stroke="#2447FF"/>
+    <rect x="380" y="320" width="220" height="30" fill="#EDE6D6"/>
+    <rect x="650" y="105" width="130" height="50" fill="#fff"/>
+    <rect x="650" y="175" width="130" height="50" fill="#fff"/>
+    <rect x="650" y="245" width="130" height="50" fill="#FFC72C"/>
+  </g>
+  <g stroke="#1B1B18" stroke-width="2" marker-end="url(#a)">
+    <line x1="170" y1="200" x2="193" y2="200"/>
+    <line x1="335" y1="200" x2="353" y2="200"/>
+    <line x1="490" y1="83" x2="490" y2="98"/>
+    <line x1="490" y1="138" x2="490" y2="153"/>
+    <line x1="490" y1="185" x2="490" y2="208"/>
+    <line x1="490" y1="248" x2="490" y2="263"/>
+    <line x1="490" y1="303" x2="490" y2="318"/>
+    <line x1="625" y1="200" x2="648" y2="200" stroke-dasharray="0"/>
+    <line x1="715" y1="155" x2="715" y2="173"/>
+    <line x1="715" y1="225" x2="715" y2="243"/>
+  </g>
+  <g fill="#1B1B18" text-anchor="middle">
+    <text x="95" y="196" font-weight="700">Tokens</text><text x="95" y="213" font-size="10">BPE · 32 000</text>
+    <text x="265" y="196" font-weight="700">Embedding</text><text x="265" y="213" font-size="10">1024 dim</text>
+    <text x="490" y="68" font-weight="700">RMSNorm</text>
+    <text x="490" y="118" font-weight="700" fill="#FF3366">Attention GQA</text><text x="490" y="132" font-size="10">16 têtes Q · 4 têtes KV · QK-Norm · RoPE</text>
+    <text x="490" y="175">+ connexion résiduelle</text>
+    <text x="490" y="233" font-weight="700">RMSNorm</text>
+    <text x="490" y="283" font-weight="700" fill="#2447FF">FFN SwiGLU</text><text x="490" y="297" font-size="10">1024 → 3072 → 1024</text>
+    <text x="490" y="340">+ connexion résiduelle</text>
+    <text x="490" y="14" font-weight="700">× 6 blocs Transformer</text>
+    <text x="715" y="127" font-weight="700">RMSNorm</text><text x="715" y="143" font-size="10">finale</text>
+    <text x="715" y="197" font-weight="700">Linear</text><text x="715" y="213" font-size="10">poids partagés</text>
+    <text x="715" y="267" font-weight="700">Logits</text><text x="715" y="283" font-size="10">32 000 tokens</text>
+    <text x="400" y="394" font-size="11">105,1 M de paramètres · contexte 512 tokens · aucun biais</text>
+  </g>
+</svg>
