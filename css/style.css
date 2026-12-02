@@ -852,3 +852,8 @@ footer.site-footer{
   .nav, .site-stamp{ display: none; }
   body{ background: #fff; }
 }
+
+/* seo:page-title */
+/* le titre de page est un <h1> (le bandeau DAILY NEWS n'en est plus un) :
+   on garde la taille visuelle de l'ancien <h2> */
+.page-title{ font-size: 1.5em; }
